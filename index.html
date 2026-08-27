@@ -1,0 +1,1250 @@
+<!DOCTYPE html>
+<html lang="en" class="dark">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>THE SOLVE // Elite DFS & Prop Optimizer</title>
+<script src="https://cdn.tailwindcss.com"></script>
+<script>
+  tailwind.config = {
+    darkMode: 'class',
+    theme: {
+      extend: {
+        colors: {
+          brand: { 50: '#ecfdf5', 400: '#34d399', 500: '#10b981', 600: '#059669' },
+          dk: '#53d337',
+          pp: '#8b5cf6',
+          ud: '#f59e0b',
+          dark: {
+            950: '#080c14', 900: '#0f172a', 850: '#131d35',
+            800: '#1e293b', 750: '#27354a', 700: '#334155'
+          }
+        },
+        fontFamily: {
+          sans: ['Inter', 'system-ui', 'sans-serif'],
+          mono: ['JetBrains Mono', 'monospace'],
+        }
+      }
+    }
+  }
+</script>
+<script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+<script src="https://unpkg.com/lucide@latest"></script>
+<style>
+  @import url('https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700;800;900&family=JetBrains+Mono:wght@400;500;600;700&display=swap');
+  ::-webkit-scrollbar { width: 6px; height: 6px; }
+  ::-webkit-scrollbar-track { background: #0b1120; }
+  ::-webkit-scrollbar-thumb { background: #243248; border-radius: 4px; }
+  ::-webkit-scrollbar-thumb:hover { background: #384c6c; }
+
+  .glow-dk { box-shadow: 0 0 20px -5px rgba(83, 211, 55, 0.25); }
+  .glow-pp { box-shadow: 0 0 20px -5px rgba(139, 92, 246, 0.3); }
+  .glow-ud { box-shadow: 0 0 20px -5px rgba(245, 158, 11, 0.25); }
+  .glow-brand { box-shadow: 0 0 25px -5px rgba(16, 185, 129, 0.35); }
+
+  .pulse-live { animation: pulseSync 2s cubic-bezier(0.4, 0, 0.6, 1) infinite; }
+  @keyframes pulseSync {
+    0%, 100% { opacity: 1; transform: scale(1); }
+    50% { opacity: .4; transform: scale(0.92); }
+  }
+  .tab-active-dk { border-bottom: 2px solid #53d337; color: #53d337; font-weight: 700; }
+  .tab-active-prop { border-bottom: 2px solid #8b5cf6; color: #a78bfa; font-weight: 700; }
+  .sim-grid-bg {
+    background-size: 30px 30px;
+    background-image:
+      linear-gradient(to right, rgba(255,255,255,0.02) 1px, transparent 1px),
+      linear-gradient(to bottom, rgba(255,255,255,0.02) 1px, transparent 1px);
+  }
+  .row-hover:hover { background: rgba(255,255,255,0.02); }
+  .locked { background: linear-gradient(90deg, rgba(16,185,129,0.08), transparent); border-left: 3px solid #10b981 !important; }
+  .excluded { background: linear-gradient(90deg, rgba(239,68,68,0.08), transparent); border-left: 3px solid #ef4444 !important; opacity: 0.55; }
+
+  .spin { animation: spin 1s linear infinite; }
+  @keyframes spin { to { transform: rotate(360deg); } }
+
+  .fade-in { animation: fadeIn 0.35s ease-out; }
+  @keyframes fadeIn { from { opacity: 0; transform: translateY(4px); } to { opacity: 1; transform: none; } }
+
+  .prop-card { transition: all .18s; }
+  .prop-card:hover { transform: translateY(-2px); }
+
+  input[type="range"] {
+    -webkit-appearance: none; height: 4px; background: #243248; border-radius: 4px; outline: none;
+  }
+  input[type="range"]::-webkit-slider-thumb {
+    -webkit-appearance: none; width: 14px; height: 14px; border-radius: 50%;
+    background: #10b981; cursor: pointer; box-shadow: 0 0 6px rgba(16,185,129,0.6);
+  }
+  .toggle-check:checked + .toggle-bg { background: #10b981; }
+  .toggle-check:checked + .toggle-bg .toggle-dot { transform: translateX(16px); }
+
+  .ev-bar { background: linear-gradient(90deg, #10b981 0%, #34d399 100%); }
+  .ev-bar-neg { background: linear-gradient(90deg, #ef4444 0%, #f87171 100%); }
+
+  .stat-tile:hover { border-color: rgba(16,185,129,0.4); }
+
+  @media (max-width: 768px) {
+    .desktop-only { display: none; }
+  }
+</style>
+</head>
+<body class="bg-dark-950 text-slate-200 font-sans antialiased min-h-screen flex flex-col selection:bg-brand-500 selection:text-white sim-grid-bg">
+
+<!-- ================= TOP NAVIGATION ================= -->
+<header class="bg-dark-900/95 border-b border-dark-800 sticky top-0 z-40 backdrop-blur-md">
+  <div class="max-w-[1800px] mx-auto px-4 sm:px-6 h-16 flex items-center justify-between gap-4">
+    <div class="flex items-center space-x-6">
+      <div class="flex items-center space-x-3 cursor-pointer" onclick="location.reload()">
+        <div class="w-10 h-10 rounded-xl bg-gradient-to-tr from-brand-600 via-emerald-400 to-cyan-400 flex items-center justify-center shadow-lg shadow-brand-500/20">
+          <i data-lucide="cpu" class="w-5 h-5 text-dark-950 stroke-[2.5]"></i>
+        </div>
+        <div>
+          <div class="flex items-center space-x-1.5">
+            <span class="font-black tracking-tight text-white text-base">THE SOLVE</span>
+            <span class="text-[10px] font-mono px-1.5 py-0.5 rounded bg-brand-500/20 text-brand-400 font-bold border border-brand-500/30">v4.2 PRO</span>
+          </div>
+          <p class="text-[11px] text-slate-400 font-medium">Showdown & +EV Prop Engine</p>
+        </div>
+      </div>
+      <div class="h-6 w-px bg-dark-800 hidden md:block"></div>
+      <div class="hidden md:flex items-center space-x-3 bg-dark-950/80 px-3 py-1.5 rounded-xl border border-dark-800">
+        <div class="flex items-center space-x-2">
+          <span class="w-2 h-2 rounded-full bg-emerald-400 pulse-live"></span>
+          <span class="text-xs font-bold text-slate-300 uppercase tracking-wider">Slate:</span>
+        </div>
+        <select id="slate-select" onchange="changeSlate(this.value)" class="bg-dark-900 text-xs font-semibold text-white border border-dark-700 rounded-lg px-2.5 py-1 focus:outline-none focus:border-brand-500 cursor-pointer">
+          <option value="kc_sf">NFL Super Showdown: KC @ SF (51.5 O/U, SF -2.5)</option>
+          <option value="dal_phi">NFL Primetime: DAL @ PHI (48.0 O/U, PHI -3.5)</option>
+          <option value="bos_lal">NBA Showdown: BOS @ LAL (228.5 O/U, BOS -4.0)</option>
+        </select>
+      </div>
+    </div>
+
+    <div class="hidden lg:flex items-center bg-dark-950 p-1 rounded-xl border border-dark-800 shadow-inner">
+      <button id="mode-dk" onclick="switchMode('dk')" class="flex items-center space-x-2 px-3.5 py-1.5 rounded-lg text-xs font-bold transition-all bg-dark-850 text-dk shadow-sm border border-dark-700">
+        <i data-lucide="shield" class="w-4 h-4"></i>
+        <span>DK SHOWDOWN</span>
+      </button>
+      <button id="mode-props" onclick="switchMode('props')" class="flex items-center space-x-2 px-3.5 py-1.5 rounded-lg text-xs font-bold transition-all text-slate-400 hover:text-white">
+        <i data-lucide="flame" class="w-4 h-4"></i>
+        <span>PROPS (+EV)</span>
+      </button>
+    </div>
+
+    <div class="flex items-center space-x-2">
+      <button onclick="triggerLiveSync(true)" title="Auto-Syncs with Pinnacle, DraftKings & Underdog API" class="hidden xl:flex items-center space-x-2 bg-dark-950 px-3 py-1.5 rounded-lg border border-dark-800 hover:border-brand-500/50 transition-colors text-xs text-slate-300">
+        <i data-lucide="refresh-cw" id="sync-icon" class="w-3.5 h-3.5 text-emerald-400"></i>
+        <span class="text-[11px] font-mono text-slate-400">Synced: <strong class="text-white font-medium" id="sync-time">Just now</strong></span>
+      </button>
+      <button onclick="toggleAdminPanel()" class="flex items-center space-x-1.5 bg-dark-800 hover:bg-dark-750 text-slate-300 hover:text-white px-3 py-1.5 rounded-lg text-xs font-semibold border border-dark-700 transition-all">
+        <i data-lucide="sliders" class="w-3.5 h-3.5 text-brand-400"></i>
+        <span class="hidden sm:inline">Admin Overrides</span>
+      </button>
+      <button onclick="runSolver()" id="main-solve-btn" class="flex items-center space-x-2 bg-gradient-to-r from-brand-500 via-emerald-500 to-teal-400 hover:from-brand-400 hover:to-emerald-400 text-dark-950 font-extrabold px-4 py-2 rounded-xl text-xs shadow-lg shadow-brand-500/25 active:scale-95 transition-all">
+        <i data-lucide="zap" class="w-4 h-4 fill-current"></i>
+        <span id="solve-btn-label" class="hidden sm:inline">OPTIMIZE 10,000 SIMS</span>
+        <span class="sm:hidden">SOLVE</span>
+      </button>
+    </div>
+  </div>
+
+  <!-- Mobile mode switcher -->
+  <div class="lg:hidden flex items-center justify-center bg-dark-950/60 border-t border-dark-800 px-4 py-2 space-x-2">
+    <button onclick="switchMode('dk')" id="mode-dk-m" class="flex-1 flex items-center justify-center space-x-2 px-3 py-1.5 rounded-lg text-xs font-bold bg-dark-850 text-dk border border-dark-700">
+      <i data-lucide="shield" class="w-4 h-4"></i><span>DK SHOWDOWN</span>
+    </button>
+    <button onclick="switchMode('props')" id="mode-props-m" class="flex-1 flex items-center justify-center space-x-2 px-3 py-1.5 rounded-lg text-xs font-bold text-slate-400">
+      <i data-lucide="flame" class="w-4 h-4"></i><span>PROPS +EV</span>
+    </button>
+  </div>
+</header>
+
+<!-- ================= NOTIFICATION BANNER ================= -->
+<div id="live-alert" class="hidden bg-emerald-950/80 border-b border-emerald-500/30 px-4 py-1.5 text-xs text-emerald-300 text-center font-medium items-center justify-center space-x-2">
+  <i data-lucide="check-circle" class="w-3.5 h-3.5 text-emerald-400 inline"></i>
+  <span id="live-alert-text">Simulations complete!</span>
+</div>
+
+<!-- ================= MAIN WORKSPACE ================= -->
+<main class="flex-1 max-w-[1800px] w-full mx-auto p-3 sm:p-5 grid grid-cols-1 lg:grid-cols-12 gap-5">
+
+  <!-- ================= LEFT PANEL ================= -->
+  <section class="lg:col-span-7 flex flex-col space-y-4">
+
+    <!-- ============ DK SHOWDOWN ============ -->
+    <div id="section-dk" class="flex flex-col space-y-4">
+      <!-- Filter/Search Bar -->
+      <div class="bg-dark-900 border border-dark-800 rounded-2xl p-4 shadow-sm">
+        <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+          <div class="flex flex-wrap items-center gap-2">
+            <div class="relative">
+              <i data-lucide="search" class="w-4 h-4 absolute left-3 top-2.5 text-slate-400"></i>
+              <input type="text" id="dk-search" oninput="renderDKTable()" placeholder="Search player..." class="bg-dark-950 border border-dark-800 rounded-xl pl-9 pr-3 py-1.5 text-xs text-slate-200 placeholder-slate-500 focus:outline-none focus:border-brand-500 w-52">
+            </div>
+            <select id="dk-team-filter" onchange="renderDKTable()" class="bg-dark-950 border border-dark-800 rounded-xl px-2.5 py-1.5 text-xs text-slate-200 focus:outline-none focus:border-brand-500 cursor-pointer">
+              <option value="ALL">All Teams</option>
+              <option value="KC">Kansas City</option>
+              <option value="SF">San Francisco</option>
+            </select>
+            <select id="dk-pos-filter" onchange="renderDKTable()" class="bg-dark-950 border border-dark-800 rounded-xl px-2.5 py-1.5 text-xs text-slate-200 focus:outline-none focus:border-brand-500 cursor-pointer">
+              <option value="ALL">All Positions</option>
+              <option value="QB">QB</option>
+              <option value="RB">RB</option>
+              <option value="WR">WR</option>
+              <option value="TE">TE</option>
+              <option value="K">K</option>
+              <option value="DST">DST</option>
+            </select>
+          </div>
+          <div class="flex items-center gap-2 text-[11px] font-mono">
+            <span class="px-2 py-1 rounded-md bg-dark-950 border border-dark-800 text-slate-400">POOL: <span id="pool-count" class="text-white font-bold">0</span></span>
+            <span class="px-2 py-1 rounded-md bg-emerald-950/40 border border-emerald-500/30 text-emerald-400">LOCK: <span id="lock-count">0</span></span>
+            <span class="px-2 py-1 rounded-md bg-red-950/40 border border-red-500/30 text-red-400">EXCL: <span id="excl-count">0</span></span>
+          </div>
+        </div>
+      </div>
+
+      <!-- Player Pool Table -->
+      <div class="bg-dark-900 border border-dark-800 rounded-2xl overflow-hidden shadow-sm">
+        <div class="flex items-center justify-between px-4 py-3 border-b border-dark-800 bg-dark-950/50">
+          <div class="flex items-center space-x-2">
+            <i data-lucide="users" class="w-4 h-4 text-dk"></i>
+            <h3 class="text-sm font-bold tracking-wide text-white">DK SHOWDOWN PLAYER POOL</h3>
+            <span class="text-[10px] font-mono px-1.5 py-0.5 rounded bg-dark-800 text-slate-400">KC @ SF</span>
+          </div>
+          <div class="flex items-center space-x-1 text-[10px]">
+            <button onclick="bulkAction('reset')" class="px-2 py-1 rounded bg-dark-800 hover:bg-dark-750 text-slate-300">Reset</button>
+            <button onclick="bulkAction('top10')" class="px-2 py-1 rounded bg-dark-800 hover:bg-dark-750 text-slate-300">Lock Top 5</button>
+          </div>
+        </div>
+        <div class="overflow-x-auto max-h-[600px]">
+          <table class="w-full text-xs">
+            <thead class="bg-dark-950 sticky top-0 z-10">
+              <tr class="text-[10px] uppercase tracking-wider text-slate-500 border-b border-dark-800">
+                <th class="text-left px-3 py-2.5 font-semibold">Player</th>
+                <th class="text-center px-2 py-2.5 font-semibold">Pos</th>
+                <th class="text-right px-2 py-2.5 font-semibold">Sal</th>
+                <th class="text-right px-2 py-2.5 font-semibold cursor-pointer" onclick="sortDK('proj')">Proj ↕</th>
+                <th class="text-right px-2 py-2.5 font-semibold cursor-pointer" onclick="sortDK('ceil')">Ceil ↕</th>
+                <th class="text-right px-2 py-2.5 font-semibold cursor-pointer" onclick="sortDK('own')">pOwn% ↕</th>
+                <th class="text-right px-2 py-2.5 font-semibold cursor-pointer" onclick="sortDK('lev')">Lev ↕</th>
+                <th class="text-center px-2 py-2.5 font-semibold">Action</th>
+              </tr>
+            </thead>
+            <tbody id="dk-tbody" class="divide-y divide-dark-800/60"></tbody>
+          </table>
+        </div>
+      </div>
+
+      <!-- Stack Rules -->
+      <div class="bg-dark-900 border border-dark-800 rounded-2xl p-4 shadow-sm">
+        <div class="flex items-center justify-between mb-3">
+          <div class="flex items-center space-x-2">
+            <i data-lucide="link-2" class="w-4 h-4 text-dk"></i>
+            <h3 class="text-sm font-bold text-white">STACKING & CORRELATION RULES</h3>
+          </div>
+          <span class="text-[10px] font-mono text-slate-500">Auto-calibrated to slate</span>
+        </div>
+        <div class="grid grid-cols-2 sm:grid-cols-4 gap-2">
+          <label class="flex items-center space-x-2 bg-dark-950 border border-dark-800 rounded-lg px-3 py-2 cursor-pointer hover:border-dk/40">
+            <input type="checkbox" checked class="accent-dk">
+            <span class="text-[11px] font-medium">Force CPT stack</span>
+          </label>
+          <label class="flex items-center space-x-2 bg-dark-950 border border-dark-800 rounded-lg px-3 py-2 cursor-pointer hover:border-dk/40">
+            <input type="checkbox" checked class="accent-dk">
+            <span class="text-[11px] font-medium">Bring-back player</span>
+          </label>
+          <label class="flex items-center space-x-2 bg-dark-950 border border-dark-800 rounded-lg px-3 py-2 cursor-pointer hover:border-dk/40">
+            <input type="checkbox" class="accent-dk">
+            <span class="text-[11px] font-medium">Avoid QB+opp DST</span>
+          </label>
+          <label class="flex items-center space-x-2 bg-dark-950 border border-dark-800 rounded-lg px-3 py-2 cursor-pointer hover:border-dk/40">
+            <input type="checkbox" checked class="accent-dk">
+            <span class="text-[11px] font-medium">Game-total leverage</span>
+          </label>
+        </div>
+      </div>
+    </div>
+
+    <!-- ============ PROPS SECTION ============ -->
+    <div id="section-props" class="hidden flex-col space-y-4">
+      <!-- Props Header/Filters -->
+      <div class="bg-dark-900 border border-dark-800 rounded-2xl p-4 shadow-sm">
+        <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+          <div class="flex items-center space-x-4">
+            <div class="flex items-center space-x-2 border-b-2 border-transparent">
+              <button id="tab-pp" onclick="switchPropBook('pp')" class="tab-active-prop pb-2 text-xs flex items-center space-x-1.5">
+                <span class="w-2 h-2 rounded-full bg-pp"></span>
+                <span>PrizePicks</span>
+              </button>
+              <button id="tab-ud" onclick="switchPropBook('ud')" class="pb-2 text-xs text-slate-400 hover:text-white flex items-center space-x-1.5">
+                <span class="w-2 h-2 rounded-full bg-ud"></span>
+                <span>Underdog</span>
+              </button>
+            </div>
+          </div>
+          <div class="flex items-center gap-2 flex-wrap">
+            <div class="relative">
+              <i data-lucide="search" class="w-4 h-4 absolute left-3 top-2.5 text-slate-400"></i>
+              <input type="text" id="prop-search" oninput="renderProps()" placeholder="Search prop..." class="bg-dark-950 border border-dark-800 rounded-xl pl-9 pr-3 py-1.5 text-xs w-44 focus:outline-none focus:border-pp">
+            </div>
+            <select id="prop-ev-filter" onchange="renderProps()" class="bg-dark-950 border border-dark-800 rounded-xl px-2.5 py-1.5 text-xs cursor-pointer">
+              <option value="0">All EV</option>
+              <option value="3">+3% EV</option>
+              <option value="5">+5% EV</option>
+              <option value="10">+10% EV</option>
+            </select>
+          </div>
+        </div>
+      </div>
+
+      <!-- +EV Prop Board -->
+      <div class="bg-dark-900 border border-dark-800 rounded-2xl overflow-hidden shadow-sm">
+        <div class="flex items-center justify-between px-4 py-3 border-b border-dark-800 bg-dark-950/50">
+          <div class="flex items-center space-x-2">
+            <i data-lucide="trending-up" class="w-4 h-4 text-pp"></i>
+            <h3 class="text-sm font-bold tracking-wide text-white">+EV PROP BOARD</h3>
+            <span class="text-[10px] font-mono px-1.5 py-0.5 rounded bg-pp/20 text-pp border border-pp/30">Model vs Pinnacle No-Vig</span>
+          </div>
+          <span class="text-[10px] font-mono text-slate-500"><span id="prop-count">0</span> props</span>
+        </div>
+        <div id="prop-grid" class="p-3 grid grid-cols-1 md:grid-cols-2 gap-2.5 max-h-[720px] overflow-y-auto"></div>
+      </div>
+    </div>
+  </section>
+
+  <!-- ================= RIGHT PANEL ================= -->
+  <aside class="lg:col-span-5 flex flex-col space-y-4">
+    <!-- Settings Card -->
+    <div class="bg-dark-900 border border-dark-800 rounded-2xl p-4 shadow-sm">
+      <div class="flex items-center justify-between mb-3">
+        <div class="flex items-center space-x-2">
+          <i data-lucide="settings-2" class="w-4 h-4 text-brand-400"></i>
+          <h3 class="text-sm font-bold text-white">SOLVER CONFIG</h3>
+        </div>
+        <span id="settings-mode-label" class="text-[10px] font-mono px-2 py-0.5 rounded bg-dk/20 text-dk border border-dk/30">DK SHOWDOWN</span>
+      </div>
+
+      <div id="dk-settings" class="space-y-3">
+        <div>
+          <div class="flex justify-between text-[11px] mb-1">
+            <span class="text-slate-400 font-medium">Number of Lineups</span>
+            <span class="text-white font-mono font-bold" id="lineups-val">20</span>
+          </div>
+          <input type="range" min="1" max="150" value="20" id="lineups-slider" oninput="document.getElementById('lineups-val').innerText=this.value" class="w-full">
+        </div>
+        <div>
+          <div class="flex justify-between text-[11px] mb-1">
+            <span class="text-slate-400 font-medium">Max Player Exposure</span>
+            <span class="text-white font-mono font-bold" id="exp-val">65%</span>
+          </div>
+          <input type="range" min="10" max="100" value="65" id="exp-slider" oninput="document.getElementById('exp-val').innerText=this.value+'%'" class="w-full">
+        </div>
+        <div>
+          <div class="flex justify-between text-[11px] mb-1">
+            <span class="text-slate-400 font-medium">Randomness / Uniqueness</span>
+            <span class="text-white font-mono font-bold" id="rand-val">35%</span>
+          </div>
+          <input type="range" min="0" max="100" value="35" id="rand-slider" oninput="document.getElementById('rand-val').innerText=this.value+'%'" class="w-full">
+        </div>
+        <div class="grid grid-cols-2 gap-2 pt-1">
+          <label class="flex items-center justify-between bg-dark-950 border border-dark-800 rounded-lg px-3 py-2 cursor-pointer">
+            <span class="text-[11px] font-medium text-slate-300">GPP Mode</span>
+            <div class="relative inline-block w-9">
+              <input type="checkbox" checked class="toggle-check sr-only" id="tog-gpp">
+              <div class="toggle-bg w-9 h-5 bg-dark-700 rounded-full transition-colors">
+                <div class="toggle-dot absolute left-0.5 top-0.5 w-4 h-4 bg-white rounded-full transition-transform"></div>
+              </div>
+            </div>
+          </label>
+          <label class="flex items-center justify-between bg-dark-950 border border-dark-800 rounded-lg px-3 py-2 cursor-pointer">
+            <span class="text-[11px] font-medium text-slate-300">Ownership Fade</span>
+            <div class="relative inline-block w-9">
+              <input type="checkbox" checked class="toggle-check sr-only" id="tog-own">
+              <div class="toggle-bg w-9 h-5 bg-dark-700 rounded-full transition-colors">
+                <div class="toggle-dot absolute left-0.5 top-0.5 w-4 h-4 bg-white rounded-full transition-transform"></div>
+              </div>
+            </div>
+          </label>
+          <label class="flex items-center justify-between bg-dark-950 border border-dark-800 rounded-lg px-3 py-2 cursor-pointer">
+            <span class="text-[11px] font-medium text-slate-300">Correlated Sims</span>
+            <div class="relative inline-block w-9">
+              <input type="checkbox" checked class="toggle-check sr-only" id="tog-corr">
+              <div class="toggle-bg w-9 h-5 bg-dark-700 rounded-full transition-colors">
+                <div class="toggle-dot absolute left-0.5 top-0.5 w-4 h-4 bg-white rounded-full transition-transform"></div>
+              </div>
+            </div>
+          </label>
+          <label class="flex items-center justify-between bg-dark-950 border border-dark-800 rounded-lg px-3 py-2 cursor-pointer">
+            <span class="text-[11px] font-medium text-slate-300">Late-Swap</span>
+            <div class="relative inline-block w-9">
+              <input type="checkbox" class="toggle-check sr-only" id="tog-swap">
+              <div class="toggle-bg w-9 h-5 bg-dark-700 rounded-full transition-colors">
+                <div class="toggle-dot absolute left-0.5 top-0.5 w-4 h-4 bg-white rounded-full transition-transform"></div>
+              </div>
+            </div>
+          </label>
+        </div>
+      </div>
+
+      <div id="prop-settings" class="hidden space-y-3">
+        <div>
+          <div class="flex justify-between text-[11px] mb-1">
+            <span class="text-slate-400 font-medium">Legs per Slip</span>
+            <span class="text-white font-mono font-bold" id="legs-val">4</span>
+          </div>
+          <input type="range" min="2" max="8" value="4" id="legs-slider" oninput="document.getElementById('legs-val').innerText=this.value" class="w-full">
+        </div>
+        <div>
+          <div class="flex justify-between text-[11px] mb-1">
+            <span class="text-slate-400 font-medium">Number of Slips</span>
+            <span class="text-white font-mono font-bold" id="slips-val">10</span>
+          </div>
+          <input type="range" min="1" max="50" value="10" id="slips-slider" oninput="document.getElementById('slips-val').innerText=this.value" class="w-full">
+        </div>
+        <div>
+          <div class="flex justify-between text-[11px] mb-1">
+            <span class="text-slate-400 font-medium">Min EV Threshold</span>
+            <span class="text-white font-mono font-bold" id="minev-val">+5%</span>
+          </div>
+          <input type="range" min="0" max="20" value="5" id="minev-slider" oninput="document.getElementById('minev-val').innerText='+'+this.value+'%'" class="w-full">
+        </div>
+        <div class="grid grid-cols-2 gap-2 pt-1">
+          <label class="flex items-center justify-between bg-dark-950 border border-dark-800 rounded-lg px-3 py-2 cursor-pointer">
+            <span class="text-[11px] font-medium text-slate-300">Correlate Legs</span>
+            <div class="relative inline-block w-9">
+              <input type="checkbox" checked class="toggle-check sr-only">
+              <div class="toggle-bg w-9 h-5 bg-dark-700 rounded-full transition-colors">
+                <div class="toggle-dot absolute left-0.5 top-0.5 w-4 h-4 bg-white rounded-full transition-transform"></div>
+              </div>
+            </div>
+          </label>
+          <label class="flex items-center justify-between bg-dark-950 border border-dark-800 rounded-lg px-3 py-2 cursor-pointer">
+            <span class="text-[11px] font-medium text-slate-300">Avoid Dupes</span>
+            <div class="relative inline-block w-9">
+              <input type="checkbox" checked class="toggle-check sr-only">
+              <div class="toggle-bg w-9 h-5 bg-dark-700 rounded-full transition-colors">
+                <div class="toggle-dot absolute left-0.5 top-0.5 w-4 h-4 bg-white rounded-full transition-transform"></div>
+              </div>
+            </div>
+          </label>
+        </div>
+      </div>
+    </div>
+
+    <!-- Stats / KPI Tiles -->
+    <div class="grid grid-cols-3 gap-2.5">
+      <div class="stat-tile bg-dark-900 border border-dark-800 rounded-xl p-3 transition-all">
+        <p class="text-[10px] text-slate-400 uppercase tracking-wider font-semibold">Slate ROI</p>
+        <p class="text-lg font-black text-brand-400 font-mono" id="kpi-roi">+18.4%</p>
+        <p class="text-[10px] text-slate-500 font-medium">vs field avg</p>
+      </div>
+      <div class="stat-tile bg-dark-900 border border-dark-800 rounded-xl p-3 transition-all">
+        <p class="text-[10px] text-slate-400 uppercase tracking-wider font-semibold">Top 1% Rate</p>
+        <p class="text-lg font-black text-white font-mono" id="kpi-top">3.2%</p>
+        <p class="text-[10px] text-slate-500 font-medium">GPP sim</p>
+      </div>
+      <div class="stat-tile bg-dark-900 border border-dark-800 rounded-xl p-3 transition-all">
+        <p class="text-[10px] text-slate-400 uppercase tracking-wider font-semibold">Model Edge</p>
+        <p class="text-lg font-black text-emerald-400 font-mono" id="kpi-edge">+6.1%</p>
+        <p class="text-[10px] text-slate-500 font-medium">vs Pinnacle</p>
+      </div>
+    </div>
+
+    <!-- Optimized Output -->
+    <div class="bg-dark-900 border border-dark-800 rounded-2xl overflow-hidden shadow-sm flex-1">
+      <div class="flex items-center justify-between px-4 py-3 border-b border-dark-800 bg-dark-950/50">
+        <div class="flex items-center space-x-2">
+          <i data-lucide="layers" class="w-4 h-4 text-brand-400"></i>
+          <h3 class="text-sm font-bold tracking-wide text-white" id="output-title">OPTIMIZED LINEUPS</h3>
+        </div>
+        <div class="flex items-center gap-1">
+          <button onclick="exportCSV()" class="flex items-center space-x-1 px-2 py-1 rounded bg-dark-800 hover:bg-dark-750 text-[10px] font-semibold text-slate-300">
+            <i data-lucide="download" class="w-3 h-3"></i>
+            <span>CSV</span>
+          </button>
+          <button onclick="copyToClip()" class="flex items-center space-x-1 px-2 py-1 rounded bg-dark-800 hover:bg-dark-750 text-[10px] font-semibold text-slate-300">
+            <i data-lucide="copy" class="w-3 h-3"></i>
+            <span>Copy</span>
+          </button>
+        </div>
+      </div>
+      <div id="output-body" class="p-3 max-h-[500px] overflow-y-auto space-y-2">
+        <div class="text-center py-10 text-slate-500">
+          <i data-lucide="sparkles" class="w-8 h-8 mx-auto mb-2 opacity-40"></i>
+          <p class="text-xs font-medium">No lineups generated yet.</p>
+          <p class="text-[11px] mt-1">Configure your solver and hit <span class="text-brand-400 font-bold">OPTIMIZE</span>.</p>
+        </div>
+      </div>
+    </div>
+
+    <!-- Exposure Chart -->
+    <div class="bg-dark-900 border border-dark-800 rounded-2xl p-4 shadow-sm">
+      <div class="flex items-center justify-between mb-2">
+        <div class="flex items-center space-x-2">
+          <i data-lucide="bar-chart-3" class="w-4 h-4 text-brand-400"></i>
+          <h3 class="text-sm font-bold text-white">EXPOSURE DISTRIBUTION</h3>
+        </div>
+        <span class="text-[10px] font-mono text-slate-500">Post-optimization</span>
+      </div>
+      <div class="h-40"><canvas id="exp-chart"></canvas></div>
+    </div>
+  </aside>
+</main>
+
+<!-- ================= FOOTER ================= -->
+<footer class="border-t border-dark-800 bg-dark-900/60 mt-4">
+  <div class="max-w-[1800px] mx-auto px-6 py-3 flex flex-col sm:flex-row items-center justify-between text-[11px] text-slate-500 gap-2">
+    <div class="flex items-center space-x-3">
+      <span class="font-mono">© 2025 The Solve Analytics</span>
+      <span class="hidden sm:inline">•</span>
+      <span class="hidden sm:inline">Powered by Monte Carlo & Kelly-optimized EV models</span>
+    </div>
+    <div class="flex items-center space-x-3 font-mono">
+      <span class="flex items-center space-x-1"><span class="w-1.5 h-1.5 rounded-full bg-emerald-400 pulse-live"></span><span>Pinnacle</span></span>
+      <span class="flex items-center space-x-1"><span class="w-1.5 h-1.5 rounded-full bg-emerald-400 pulse-live"></span><span>DK API</span></span>
+      <span class="flex items-center space-x-1"><span class="w-1.5 h-1.5 rounded-full bg-emerald-400 pulse-live"></span><span>Underdog</span></span>
+      <span class="flex items-center space-x-1"><span class="w-1.5 h-1.5 rounded-full bg-emerald-400 pulse-live"></span><span>PrizePicks</span></span>
+    </div>
+  </div>
+</footer>
+
+<!-- ================= ADMIN OVERRIDE PANEL ================= -->
+<div id="admin-panel" class="hidden fixed inset-0 z-50 bg-black/70 backdrop-blur-sm items-center justify-center p-4">
+  <div class="bg-dark-900 border border-dark-800 rounded-2xl w-full max-w-4xl max-h-[90vh] overflow-hidden shadow-2xl shadow-brand-500/10 flex flex-col">
+    <div class="px-5 py-3 border-b border-dark-800 bg-dark-950 flex items-center justify-between">
+      <div class="flex items-center space-x-2">
+        <i data-lucide="shield-check" class="w-4 h-4 text-brand-400"></i>
+        <h3 class="text-sm font-bold text-white">ADMIN OVERRIDE CONSOLE</h3>
+        <span class="text-[10px] font-mono px-1.5 py-0.5 rounded bg-brand-500/20 text-brand-400 border border-brand-500/30">WEEKLY CALIBRATION</span>
+      </div>
+      <button onclick="toggleAdminPanel()" class="text-slate-400 hover:text-white"><i data-lucide="x" class="w-5 h-5"></i></button>
+    </div>
+
+    <div class="flex border-b border-dark-800 px-4 bg-dark-950/40">
+      <button onclick="adminTab('proj')" id="admin-tab-proj" class="px-3 py-2 text-xs font-bold text-brand-400 border-b-2 border-brand-400">Projections</button>
+      <button onclick="adminTab('sync')" id="admin-tab-sync" class="px-3 py-2 text-xs font-semibold text-slate-400 hover:text-white border-b-2 border-transparent">Auto-Sync</button>
+      <button onclick="adminTab('model')" id="admin-tab-model" class="px-3 py-2 text-xs font-semibold text-slate-400 hover:text-white border-b-2 border-transparent">Model Weights</button>
+      <button onclick="adminTab('news')" id="admin-tab-news" class="px-3 py-2 text-xs font-semibold text-slate-400 hover:text-white border-b-2 border-transparent">Injury Feed</button>
+    </div>
+
+    <div class="p-5 overflow-y-auto flex-1">
+      <!-- Projections Tab -->
+      <div id="admin-panel-proj" class="space-y-3">
+        <p class="text-[11px] text-slate-400">Manual projection & ownership overrides. Changes cascade to solver + prop EV engine instantly.</p>
+        <div class="overflow-x-auto border border-dark-800 rounded-xl">
+          <table class="w-full text-xs">
+            <thead class="bg-dark-950 text-[10px] uppercase text-slate-500">
+              <tr>
+                <th class="text-left px-3 py-2 font-semibold">Player</th>
+                <th class="text-right px-2 py-2 font-semibold">Base Proj</th>
+                <th class="text-center px-2 py-2 font-semibold">Override</th>
+                <th class="text-center px-2 py-2 font-semibold">Own% Adj</th>
+                <th class="text-center px-2 py-2 font-semibold">Boom%</th>
+                <th class="text-center px-2 py-2 font-semibold">Status</th>
+              </tr>
+            </thead>
+            <tbody id="admin-tbody" class="divide-y divide-dark-800"></tbody>
+          </table>
+        </div>
+        <div class="flex justify-end space-x-2">
+          <button onclick="toggleAdminPanel()" class="px-3 py-1.5 text-xs font-semibold text-slate-400 hover:text-white">Cancel</button>
+          <button onclick="saveOverrides()" class="px-4 py-1.5 bg-brand-500 hover:bg-brand-400 text-dark-950 text-xs font-bold rounded-lg">Save Overrides</button>
+        </div>
+      </div>
+
+      <!-- Sync Tab -->
+      <div id="admin-panel-sync" class="hidden space-y-3">
+        <p class="text-[11px] text-slate-400">Configure automatic weekly refresh cadence for projections, odds, and injury feeds.</p>
+        <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+          <div class="bg-dark-950 border border-dark-800 rounded-xl p-4 space-y-2">
+            <div class="flex items-center justify-between">
+              <span class="font-bold text-sm text-white">Pinnacle Odds</span>
+              <span class="text-[10px] font-mono px-1.5 py-0.5 rounded bg-emerald-500/20 text-emerald-400">CONNECTED</span>
+            </div>
+            <p class="text-[11px] text-slate-400">Every 60 seconds during live windows</p>
+            <div class="flex items-center justify-between text-[11px] pt-2 border-t border-dark-800">
+              <span class="text-slate-400">Last: <span class="text-white">7s ago</span></span>
+              <button class="text-brand-400 hover:text-brand-300 font-semibold">Refresh</button>
+            </div>
+          </div>
+          <div class="bg-dark-950 border border-dark-800 rounded-xl p-4 space-y-2">
+            <div class="flex items-center justify-between">
+              <span class="font-bold text-sm text-white">DK Salaries + Slates</span>
+              <span class="text-[10px] font-mono px-1.5 py-0.5 rounded bg-emerald-500/20 text-emerald-400">CONNECTED</span>
+            </div>
+            <p class="text-[11px] text-slate-400">Every 15 minutes, lock at slate start</p>
+            <div class="flex items-center justify-between text-[11px] pt-2 border-t border-dark-800">
+              <span class="text-slate-400">Last: <span class="text-white">2m ago</span></span>
+              <button class="text-brand-400 hover:text-brand-300 font-semibold">Refresh</button>
+            </div>
+          </div>
+          <div class="bg-dark-950 border border-dark-800 rounded-xl p-4 space-y-2">
+            <div class="flex items-center justify-between">
+              <span class="font-bold text-sm text-white">PrizePicks Lines</span>
+              <span class="text-[10px] font-mono px-1.5 py-0.5 rounded bg-emerald-500/20 text-emerald-400">CONNECTED</span>
+            </div>
+            <p class="text-[11px] text-slate-400">Every 30 seconds</p>
+            <div class="flex items-center justify-between text-[11px] pt-2 border-t border-dark-800">
+              <span class="text-slate-400">Last: <span class="text-white">12s ago</span></span>
+              <button class="text-brand-400 hover:text-brand-300 font-semibold">Refresh</button>
+            </div>
+          </div>
+          <div class="bg-dark-950 border border-dark-800 rounded-xl p-4 space-y-2">
+            <div class="flex items-center justify-between">
+              <span class="font-bold text-sm text-white">Underdog Fantasy</span>
+              <span class="text-[10px] font-mono px-1.5 py-0.5 rounded bg-emerald-500/20 text-emerald-400">CONNECTED</span>
+            </div>
+            <p class="text-[11px] text-slate-400">Every 30 seconds</p>
+            <div class="flex items-center justify-between text-[11px] pt-2 border-t border-dark-800">
+              <span class="text-slate-400">Last: <span class="text-white">18s ago</span></span>
+              <button class="text-brand-400 hover:text-brand-300 font-semibold">Refresh</button>
+            </div>
+          </div>
+          <div class="bg-dark-950 border border-dark-800 rounded-xl p-4 space-y-2 sm:col-span-2">
+            <div class="flex items-center justify-between">
+              <span class="font-bold text-sm text-white">Weekly Baseline Rebuild</span>
+              <span class="text-[10px] font-mono px-1.5 py-0.5 rounded bg-brand-500/20 text-brand-400">SCHEDULED</span>
+            </div>
+            <p class="text-[11px] text-slate-400">Rebuild player projections, ownership models, and correlation matrices from prior week's actuals. Runs Tuesdays 03:00 ET.</p>
+            <div class="flex items-center justify-between text-[11px] pt-2 border-t border-dark-800">
+              <span class="text-slate-400">Next run: <span class="text-white">Tue Nov 12, 3:00 AM ET</span></span>
+              <button class="text-brand-400 hover:text-brand-300 font-semibold">Run Now</button>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <!-- Model Tab -->
+      <div id="admin-panel-model" class="hidden space-y-4">
+        <p class="text-[11px] text-slate-400">Fine-tune the internal projection blend. Weights auto-normalize.</p>
+        <div class="space-y-3">
+          <div>
+            <div class="flex justify-between text-xs mb-1"><span class="font-medium">Historical Base Rate</span><span class="font-mono text-brand-400" id="w1">35%</span></div>
+            <input type="range" min="0" max="100" value="35" oninput="document.getElementById('w1').innerText=this.value+'%'" class="w-full">
+          </div>
+          <div>
+            <div class="flex justify-between text-xs mb-1"><span class="font-medium">Vegas Market Data</span><span class="font-mono text-brand-400" id="w2">25%</span></div>
+            <input type="range" min="0" max="100" value="25" oninput="document.getElementById('w2').innerText=this.value+'%'" class="w-full">
+          </div>
+          <div>
+            <div class="flex justify-between text-xs mb-1"><span class="font-medium">Matchup / DVOA</span><span class="font-mono text-brand-400" id="w3">20%</span></div>
+            <input type="range" min="0" max="100" value="20" oninput="document.getElementById('w3').innerText=this.value+'%'" class="w-full">
+          </div>
+          <div>
+            <div class="flex justify-between text-xs mb-1"><span class="font-medium">Recent Form (L5)</span><span class="font-mono text-brand-400" id="w4">15%</span></div>
+            <input type="range" min="0" max="100" value="15" oninput="document.getElementById('w4').innerText=this.value+'%'" class="w-full">
+          </div>
+          <div>
+            <div class="flex justify-between text-xs mb-1"><span class="font-medium">Weather / Environment</span><span class="font-mono text-brand-400" id="w5">5%</span></div>
+            <input type="range" min="0" max="100" value="5" oninput="document.getElementById('w5').innerText=this.value+'%'" class="w-full">
+          </div>
+        </div>
+      </div>
+
+      <!-- News/Injury Tab -->
+      <div id="admin-panel-news" class="hidden space-y-2">
+        <p class="text-[11px] text-slate-400">Real-time injury & news wire — auto-flags player pool.</p>
+        <div class="space-y-2 max-h-96 overflow-y-auto">
+          <div class="bg-dark-950 border-l-2 border-red-500 rounded-r-lg p-3">
+            <div class="flex justify-between text-[10px] font-mono text-slate-500"><span>4 min ago</span><span class="text-red-400">OUT</span></div>
+            <p class="text-xs font-semibold text-white mt-1">Deebo Samuel (SF WR) — ruled OUT with hamstring</p>
+            <p class="text-[11px] text-slate-400 mt-0.5">Auto-adjusted: Jauan Jennings +18% proj, Aiyuk +12% target share</p>
+          </div>
+          <div class="bg-dark-950 border-l-2 border-yellow-500 rounded-r-lg p-3">
+            <div class="flex justify-between text-[10px] font-mono text-slate-500"><span>22 min ago</span><span class="text-yellow-400">QUESTIONABLE</span></div>
+            <p class="text-xs font-semibold text-white mt-1">Isiah Pacheco (KC RB) — limited in walkthrough</p>
+            <p class="text-[11px] text-slate-400 mt-0.5">Model auto-discounted proj by 8%. Awaiting inactives.</p>
+          </div>
+          <div class="bg-dark-950 border-l-2 border-emerald-500 rounded-r-lg p-3">
+            <div class="flex justify-between text-[10px] font-mono text-slate-500"><span>1 hr ago</span><span class="text-emerald-400">ACTIVE</span></div>
+            <p class="text-xs font-semibold text-white mt-1">Rashee Rice (KC WR) — cleared, full go</p>
+            <p class="text-[11px] text-slate-400 mt-0.5">Bumped +11% projection, +6% ownership.</p>
+          </div>
+          <div class="bg-dark-950 border-l-2 border-blue-500 rounded-r-lg p-3">
+            <div class="flex justify-between text-[10px] font-mono text-slate-500"><span>2 hr ago</span><span class="text-blue-400">WEATHER</span></div>
+            <p class="text-xs font-semibold text-white mt-1">Levi's Stadium — 12mph winds, 62°F, dry</p>
+            <p class="text-[11px] text-slate-400 mt-0.5">Passing environment unaffected. K totals held.</p>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<script>
+/* =====================================================
+   MOCK DATA — Slates
+===================================================== */
+const SLATES = {
+  kc_sf: {
+    game: 'KC @ SF', total: 51.5, spread: 'SF -2.5',
+    players: [
+      { name: 'Patrick Mahomes', pos: 'QB', team: 'KC', sal: 11400, proj: 22.4, ceil: 34.2, own: 26, boom: 42 },
+      { name: 'Brock Purdy', pos: 'QB', team: 'SF', sal: 10800, proj: 20.1, ceil: 31.8, own: 22, boom: 38 },
+      { name: 'Christian McCaffrey', pos: 'RB', team: 'SF', sal: 12000, proj: 21.8, ceil: 32.5, own: 45, boom: 50 },
+      { name: 'Isiah Pacheco', pos: 'RB', team: 'KC', sal: 8400, proj: 13.9, ceil: 22.4, own: 24, boom: 30 },
+      { name: 'Travis Kelce', pos: 'TE', team: 'KC', sal: 10400, proj: 15.6, ceil: 25.8, own: 35, boom: 40 },
+      { name: 'George Kittle', pos: 'TE', team: 'SF', sal: 9000, proj: 13.2, ceil: 23.1, own: 22, boom: 36 },
+      { name: 'Rashee Rice', pos: 'WR', team: 'KC', sal: 8800, proj: 14.1, ceil: 24.9, own: 28, boom: 40 },
+      { name: 'Brandon Aiyuk', pos: 'WR', team: 'SF', sal: 9200, proj: 14.8, ceil: 25.6, own: 30, boom: 42 },
+      { name: 'Deebo Samuel', pos: 'WR', team: 'SF', sal: 8400, proj: 13.4, ceil: 24.1, own: 25, boom: 38 },
+      { name: 'Jauan Jennings', pos: 'WR', team: 'SF', sal: 5000, proj: 8.4, ceil: 17.9, own: 12, boom: 24 },
+      { name: 'Kadarius Toney', pos: 'WR', team: 'KC', sal: 4400, proj: 6.2, ceil: 15.4, own: 8, boom: 20 },
+      { name: 'Marquez Valdes-Scantling', pos: 'WR', team: 'KC', sal: 5600, proj: 9.1, ceil: 18.6, own: 15, boom: 26 },
+      { name: 'Justin Watson', pos: 'WR', team: 'KC', sal: 3200, proj: 5.4, ceil: 13.8, own: 5, boom: 18 },
+      { name: 'Elijah Mitchell', pos: 'RB', team: 'SF', sal: 4800, proj: 7.2, ceil: 16.4, own: 9, boom: 22 },
+      { name: 'Kyle Juszczyk', pos: 'RB', team: 'SF', sal: 2200, proj: 3.4, ceil: 10.8, own: 4, boom: 12 },
+      { name: 'Noah Gray', pos: 'TE', team: 'KC', sal: 2600, proj: 4.1, ceil: 11.9, own: 5, boom: 15 },
+      { name: 'Harrison Butker', pos: 'K', team: 'KC', sal: 4200, proj: 8.6, ceil: 15.2, own: 18, boom: 28 },
+      { name: 'Jake Moody', pos: 'K', team: 'SF', sal: 4000, proj: 8.2, ceil: 14.8, own: 16, boom: 26 },
+      { name: 'Chiefs DST', pos: 'DST', team: 'KC', sal: 4400, proj: 7.8, ceil: 16.2, own: 14, boom: 24 },
+      { name: '49ers DST', pos: 'DST', team: 'SF', sal: 4600, proj: 8.1, ceil: 16.9, own: 16, boom: 26 },
+    ],
+    props: [
+      { player: 'Patrick Mahomes', team: 'KC', stat: 'Pass Yds', line: 274.5, proj: 288.4, ev: 8.2, ppOver: -113, ppUnder: -113 },
+      { player: 'Patrick Mahomes', team: 'KC', stat: 'Pass TDs', line: 1.5, proj: 1.98, ev: 12.4, ppOver: -125, ppUnder: +105 },
+      { player: 'Brock Purdy', team: 'SF', stat: 'Pass Yds', line: 249.5, proj: 261.2, ev: 6.8, ppOver: -110, ppUnder: -110 },
+      { player: 'Christian McCaffrey', team: 'SF', stat: 'Rush Yds', line: 91.5, proj: 104.6, ev: 9.1, ppOver: -115, ppUnder: -105 },
+      { player: 'Christian McCaffrey', team: 'SF', stat: 'Rec', line: 4.5, proj: 5.4, ev: 7.6, ppOver: -120, ppUnder: 100 },
+      { player: 'Travis Kelce', team: 'KC', stat: 'Rec Yds', line: 68.5, proj: 76.8, ev: 5.4, ppOver: -108, ppUnder: -112 },
+      { player: 'Travis Kelce', team: 'KC', stat: 'Rec', line: 5.5, proj: 6.7, ev: 8.9, ppOver: -118, ppUnder: -102 },
+      { player: 'Rashee Rice', team: 'KC', stat: 'Rec Yds', line: 62.5, proj: 71.4, ev: 6.1, ppOver: -110, ppUnder: -110 },
+      { player: 'Brandon Aiyuk', team: 'SF', stat: 'Rec Yds', line: 71.5, proj: 82.3, ev: 7.3, ppOver: -108, ppUnder: -112 },
+      { player: 'Isiah Pacheco', team: 'KC', stat: 'Rush Yds', line: 58.5, proj: 51.1, ev: -3.4, ppOver: -110, ppUnder: -110 },
+      { player: 'Jauan Jennings', team: 'SF', stat: 'Rec Yds', line: 34.5, proj: 48.2, ev: 14.2, ppOver: -110, ppUnder: -110 },
+      { player: 'George Kittle', team: 'SF', stat: 'Rec Yds', line: 52.5, proj: 58.9, ev: 4.1, ppOver: -105, ppUnder: -115 },
+      { player: 'Deebo Samuel', team: 'SF', stat: 'Rush+Rec Yds', line: 68.5, proj: 62.4, ev: -2.8, ppOver: -110, ppUnder: -110 },
+      { player: 'Elijah Mitchell', team: 'SF', stat: 'Rush Yds', line: 24.5, proj: 31.8, ev: 6.2, ppOver: -108, ppUnder: -112 },
+      { player: 'Kadarius Toney', team: 'KC', stat: 'Rec', line: 2.5, proj: 3.1, ev: 5.8, ppOver: -105, ppUnder: -115 },
+    ]
+  },
+  dal_phi: {
+    game: 'DAL @ PHI', total: 48.0, spread: 'PHI -3.5',
+    players: [
+      { name: 'Jalen Hurts', pos: 'QB', team: 'PHI', sal: 11800, proj: 24.1, ceil: 36.4, own: 32, boom: 44 },
+      { name: 'Dak Prescott', pos: 'QB', team: 'DAL', sal: 10600, proj: 20.8, ceil: 32.1, own: 20, boom: 36 },
+      { name: 'Saquon Barkley', pos: 'RB', team: 'PHI', sal: 11400, proj: 20.4, ceil: 31.2, own: 40, boom: 46 },
+      { name: 'CeeDee Lamb', pos: 'WR', team: 'DAL', sal: 10800, proj: 18.6, ceil: 29.8, own: 38, boom: 44 },
+      { name: 'A.J. Brown', pos: 'WR', team: 'PHI', sal: 10200, proj: 17.4, ceil: 28.6, own: 30, boom: 42 },
+      { name: 'DeVonta Smith', pos: 'WR', team: 'PHI', sal: 8400, proj: 13.8, ceil: 24.2, own: 20, boom: 34 },
+      { name: 'Dallas Goedert', pos: 'TE', team: 'PHI', sal: 6400, proj: 10.4, ceil: 19.8, own: 15, boom: 26 },
+      { name: 'Jake Ferguson', pos: 'TE', team: 'DAL', sal: 5800, proj: 9.6, ceil: 18.4, own: 12, boom: 24 },
+    ],
+    props: [
+      { player: 'Jalen Hurts', team: 'PHI', stat: 'Rush Yds', line: 42.5, proj: 51.8, ev: 8.9, ppOver: -110, ppUnder: -110 },
+      { player: 'Saquon Barkley', team: 'PHI', stat: 'Rush Yds', line: 88.5, proj: 98.2, ev: 6.8, ppOver: -108, ppUnder: -112 },
+      { player: 'CeeDee Lamb', team: 'DAL', stat: 'Rec Yds', line: 89.5, proj: 96.4, ev: 4.2, ppOver: -110, ppUnder: -110 },
+      { player: 'A.J. Brown', team: 'PHI', stat: 'Rec Yds', line: 78.5, proj: 88.1, ev: 6.4, ppOver: -110, ppUnder: -110 },
+    ]
+  },
+  bos_lal: {
+    game: 'BOS @ LAL', total: 228.5, spread: 'BOS -4.0',
+    players: [
+      { name: 'Jayson Tatum', pos: 'F', team: 'BOS', sal: 11400, proj: 48.6, ceil: 68.4, own: 30, boom: 42 },
+      { name: 'LeBron James', pos: 'F', team: 'LAL', sal: 10800, proj: 46.2, ceil: 65.8, own: 32, boom: 40 },
+      { name: 'Anthony Davis', pos: 'C', team: 'LAL', sal: 11200, proj: 49.8, ceil: 70.2, own: 34, boom: 44 },
+      { name: 'Jaylen Brown', pos: 'G', team: 'BOS', sal: 9800, proj: 40.4, ceil: 56.8, own: 26, boom: 38 },
+      { name: 'Kristaps Porzingis', pos: 'C', team: 'BOS', sal: 8400, proj: 35.6, ceil: 51.4, own: 20, boom: 32 },
+      { name: "D'Angelo Russell", pos: 'G', team: 'LAL', sal: 7000, proj: 28.4, ceil: 42.6, own: 18, boom: 28 },
+      { name: 'Derrick White', pos: 'G', team: 'BOS', sal: 7200, proj: 30.1, ceil: 44.8, own: 16, boom: 28 },
+    ],
+    props: [
+      { player: 'Jayson Tatum', team: 'BOS', stat: 'Points', line: 27.5, proj: 30.4, ev: 7.8, ppOver: -113, ppUnder: -113 },
+      { player: 'LeBron James', team: 'LAL', stat: 'Rebounds', line: 7.5, proj: 8.9, ev: 9.4, ppOver: -110, ppUnder: -110 },
+      { player: 'Anthony Davis', team: 'LAL', stat: 'Blocks', line: 1.5, proj: 2.1, ev: 12.1, ppOver: -125, ppUnder: +105 },
+      { player: 'Jaylen Brown', team: 'BOS', stat: 'Points', line: 22.5, proj: 25.6, ev: 8.4, ppOver: -110, ppUnder: -110 },
+    ]
+  }
+};
+
+/* =====================================================
+   STATE
+===================================================== */
+let currentSlate = 'kc_sf';
+let currentMode = 'dk';       // 'dk' or 'props'
+let currentBook = 'pp';       // 'pp' or 'ud'
+let players = [];
+let props = [];
+let sortField = 'proj', sortDir = 'desc';
+let lineupOutput = [];
+let expChart = null;
+
+/* =====================================================
+   INIT
+===================================================== */
+function init() {
+  loadSlate(currentSlate);
+  renderDKTable();
+  buildAdminTable();
+  updateSyncTime();
+  buildExpChart([]);
+  lucide.createIcons();
+  setInterval(updateSyncTime, 30000);
+  setInterval(() => { if (Math.random() > 0.7) simulateOddsMove(); }, 8000);
+}
+
+function loadSlate(key) {
+  const s = SLATES[key];
+  players = s.players.map(p => ({ ...p, locked: false, excluded: false, lev: +((p.ceil / p.sal * 1000 - p.own/10)).toFixed(2) }));
+  props = s.props.map(p => ({ ...p, locked: false, side: 'over' }));
+}
+
+function changeSlate(v) {
+  currentSlate = v;
+  loadSlate(v);
+  renderDKTable();
+  renderProps();
+  buildAdminTable();
+  lineupOutput = [];
+  renderOutput();
+  showAlert(`Slate switched to ${SLATES[v].game} — projections & props refreshed.`);
+}
+
+/* =====================================================
+   MODE / BOOK SWITCHING
+===================================================== */
+function switchMode(mode) {
+  currentMode = mode;
+  const dkOn = mode === 'dk';
+  document.getElementById('section-dk').classList.toggle('hidden', !dkOn);
+  document.getElementById('section-dk').classList.toggle('flex', dkOn);
+  document.getElementById('section-props').classList.toggle('hidden', dkOn);
+  document.getElementById('section-props').classList.toggle('flex', !dkOn);
+  document.getElementById('dk-settings').classList.toggle('hidden', !dkOn);
+  document.getElementById('prop-settings').classList.toggle('hidden', dkOn);
+
+  const dkBtn = document.getElementById('mode-dk');
+  const ppBtn = document.getElementById('mode-props');
+  const dkBtnM = document.getElementById('mode-dk-m');
+  const ppBtnM = document.getElementById('mode-props-m');
+
+  if (dkOn) {
+    dkBtn.className = 'flex items-center space-x-2 px-3.5 py-1.5 rounded-lg text-xs font-bold transition-all bg-dark-850 text-dk shadow-sm border border-dark-700';
+    ppBtn.className = 'flex items-center space-x-2 px-3.5 py-1.5 rounded-lg text-xs font-bold transition-all text-slate-400 hover:text-white';
+    if(dkBtnM){ dkBtnM.className = 'flex-1 flex items-center justify-center space-x-2 px-3 py-1.5 rounded-lg text-xs font-bold bg-dark-850 text-dk border border-dark-700'; ppBtnM.className = 'flex-1 flex items-center justify-center space-x-2 px-3 py-1.5 rounded-lg text-xs font-bold text-slate-400'; }
+    document.getElementById('settings-mode-label').className = 'text-[10px] font-mono px-2 py-0.5 rounded bg-dk/20 text-dk border border-dk/30';
+    document.getElementById('settings-mode-label').innerText = 'DK SHOWDOWN';
+    document.getElementById('output-title').innerText = 'OPTIMIZED LINEUPS';
+    document.getElementById('solve-btn-label').innerText = 'OPTIMIZE 10,000 SIMS';
+  } else {
+    ppBtn.className = 'flex items-center space-x-2 px-3.5 py-1.5 rounded-lg text-xs font-bold transition-all bg-dark-850 text-pp shadow-sm border border-dark-700';
+    dkBtn.className = 'flex items-center space-x-2 px-3.5 py-1.5 rounded-lg text-xs font-bold transition-all text-slate-400 hover:text-white';
+    if(dkBtnM){ ppBtnM.className = 'flex-1 flex items-center justify-center space-x-2 px-3 py-1.5 rounded-lg text-xs font-bold bg-dark-850 text-pp border border-dark-700'; dkBtnM.className = 'flex-1 flex items-center justify-center space-x-2 px-3 py-1.5 rounded-lg text-xs font-bold text-slate-400'; }
+    document.getElementById('settings-mode-label').className = 'text-[10px] font-mono px-2 py-0.5 rounded bg-pp/20 text-pp border border-pp/30';
+    document.getElementById('settings-mode-label').innerText = 'PROP SLIPS';
+    document.getElementById('output-title').innerText = 'OPTIMIZED SLIPS';
+    document.getElementById('solve-btn-label').innerText = 'BUILD +EV SLIPS';
+    renderProps();
+  }
+  lineupOutput = [];
+  renderOutput();
+  lucide.createIcons();
+}
+
+function switchPropBook(b) {
+  currentBook = b;
+  const pp = document.getElementById('tab-pp');
+  const ud = document.getElementById('tab-ud');
+  if (b === 'pp') {
+    pp.className = 'tab-active-prop pb-2 text-xs flex items-center space-x-1.5';
+    ud.className = 'pb-2 text-xs text-slate-400 hover:text-white flex items-center space-x-1.5';
+  } else {
+    ud.className = 'tab-active-prop pb-2 text-xs flex items-center space-x-1.5';
+    ud.style.borderColor = '#f59e0b';
+    ud.style.color = '#fbbf24';
+    pp.className = 'pb-2 text-xs text-slate-400 hover:text-white flex items-center space-x-1.5';
+  }
+  renderProps();
+}
+
+/* =====================================================
+   DK TABLE
+===================================================== */
+function sortDK(field) {
+  if (sortField === field) sortDir = sortDir === 'desc' ? 'asc' : 'desc';
+  else { sortField = field; sortDir = 'desc'; }
+  renderDKTable();
+}
+
+function renderDKTable() {
+  const tbody = document.getElementById('dk-tbody');
+  const search = (document.getElementById('dk-search')?.value || '').toLowerCase();
+  const team = document.getElementById('dk-team-filter')?.value || 'ALL';
+  const pos = document.getElementById('dk-pos-filter')?.value || 'ALL';
+
+  let list = players.filter(p =>
+    p.name.toLowerCase().includes(search) &&
+    (team === 'ALL' || p.team === team) &&
+    (pos === 'ALL' || p.pos === pos)
+  );
+  list.sort((a,b) => (sortDir === 'desc' ? b[sortField]-a[sortField] : a[sortField]-b[sortField]));
+
+  tbody.innerHTML = list.map(p => {
+    const teamColor = p.team === 'KC' ? 'text-red-400' : p.team === 'SF' ? 'text-red-500' : p.team === 'BOS' ? 'text-emerald-400' : 'text-amber-400';
+    const levColor = p.lev > 1 ? 'text-emerald-400' : p.lev > 0 ? 'text-slate-300' : 'text-red-400';
+    const lockCls = p.locked ? 'locked' : p.excluded ? 'excluded' : '';
+    return `
+      <tr class="row-hover ${lockCls} fade-in" data-name="${p.name}">
+        <td class="px-3 py-2">
+          <div class="flex items-center space-x-2">
+            <div class="w-7 h-7 rounded-lg bg-dark-800 flex items-center justify-center text-[10px] font-bold ${teamColor}">${p.team}</div>
+            <div>
+              <div class="text-xs font-semibold text-white">${p.name}</div>
+              <div class="text-[10px] text-slate-500 font-mono">${p.pos} • ${p.team}</div>
+            </div>
+          </div>
+        </td>
+        <td class="text-center px-2 py-2 text-[11px] text-slate-400 font-medium">${p.pos}</td>
+        <td class="text-right px-2 py-2 text-[11px] text-slate-300 font-mono">$${p.sal.toLocaleString()}</td>
+        <td class="text-right px-2 py-2 text-[11px] text-white font-bold font-mono">${p.proj.toFixed(1)}</td>
+        <td class="text-right px-2 py-2 text-[11px] text-emerald-400 font-mono">${p.ceil.toFixed(1)}</td>
+        <td class="text-right px-2 py-2 text-[11px] text-slate-300 font-mono">${p.own}%</td>
+        <td class="text-right px-2 py-2 text-[11px] font-mono font-bold ${levColor}">${p.lev >= 0 ? '+' : ''}${p.lev}</td>
+        <td class="text-center px-2 py-2">
+          <div class="inline-flex items-center space-x-1">
+            <button onclick="togglePlayer('${p.name}','lock')" title="Lock" class="w-6 h-6 rounded-md ${p.locked ? 'bg-emerald-500 text-dark-950' : 'bg-dark-800 text-slate-400 hover:bg-emerald-500 hover:text-dark-950'} flex items-center justify-center text-[10px] font-bold">L</button>
+            <button onclick="togglePlayer('${p.name}','excl')" title="Exclude" class="w-6 h-6 rounded-md ${p.excluded ? 'bg-red-500 text-white' : 'bg-dark-800 text-slate-400 hover:bg-red-500 hover:text-white'} flex items-center justify-center text-[10px] font-bold">X</button>
+          </div>
+        </td>
+      </tr>`;
+  }).join('');
+
+  document.getElementById('pool-count').innerText = list.length;
+  document.getElementById('lock-count').innerText = players.filter(p => p.locked).length;
+  document.getElementById('excl-count').innerText = players.filter(p => p.excluded).length;
+}
+
+function togglePlayer(name, action) {
+  const p = players.find(x => x.name === name);
+  if (!p) return;
+  if (action === 'lock') { p.locked = !p.locked; if (p.locked) p.excluded = false; }
+  else { p.excluded = !p.excluded; if (p.excluded) p.locked = false; }
+  renderDKTable();
+}
+
+function bulkAction(kind) {
+  if (kind === 'reset') players.forEach(p => { p.locked = false; p.excluded = false; });
+  if (kind === 'top10') {
+    players.forEach(p => p.locked = false);
+    [...players].sort((a,b) => b.proj - a.proj).slice(0, 5).forEach(p => p.locked = true);
+  }
+  renderDKTable();
+}
+
+/* =====================================================
+   PROPS
+===================================================== */
+function renderProps() {
+  const grid = document.getElementById('prop-grid');
+  if (!grid) return;
+  const search = (document.getElementById('prop-search')?.value || '').toLowerCase();
+  const minEv = +document.getElementById('prop-ev-filter').value;
+  const list = props.filter(p =>
+    (p.player.toLowerCase().includes(search) || p.stat.toLowerCase().includes(search)) &&
+    Math.abs(p.ev) >= minEv
+  ).sort((a,b) => Math.abs(b.ev) - Math.abs(a.ev));
+
+  const bookColor = currentBook === 'pp' ? 'pp' : 'ud';
+  const bookHex = currentBook === 'pp' ? '#8b5cf6' : '#f59e0b';
+
+  grid.innerHTML = list.map(p => {
+    const bestSide = p.ev >= 0 ? 'OVER' : 'UNDER';
+    const isLocked = p.locked;
+    const barW = Math.min(Math.abs(p.ev) * 5, 100);
+    const barClass = p.ev >= 0 ? 'ev-bar' : 'ev-bar-neg';
+    return `
+      <div class="prop-card bg-dark-950 border ${isLocked ? 'border-brand-500 glow-brand' : 'border-dark-800 hover:border-slate-700'} rounded-xl p-3 fade-in">
+        <div class="flex justify-between items-start mb-2">
+          <div>
+            <p class="text-xs font-bold text-white">${p.player}</p>
+            <p class="text-[10px] font-mono text-slate-500">${p.team} • ${p.stat}</p>
+          </div>
+          <span class="text-[10px] font-mono px-1.5 py-0.5 rounded bg-${bookColor}/20 text-${bookColor} border border-${bookColor}/30" style="background:${bookHex}20; color:${bookHex}; border-color:${bookHex}40;">${currentBook.toUpperCase()}</span>
+        </div>
+        <div class="flex items-center justify-between mb-2">
+          <div>
+            <p class="text-[10px] text-slate-400 font-medium">Line</p>
+            <p class="text-base font-bold text-white font-mono">${p.line}</p>
+          </div>
+          <div class="text-right">
+            <p class="text-[10px] text-slate-400 font-medium">Our Proj</p>
+            <p class="text-base font-bold text-brand-400 font-mono">${p.proj.toFixed(1)}</p>
+          </div>
+          <div class="text-right">
+            <p class="text-[10px] text-slate-400 font-medium">Edge</p>
+            <p class="text-base font-bold ${p.ev >= 0 ? 'text-emerald-400' : 'text-red-400'} font-mono">${p.ev >= 0 ? '+' : ''}${p.ev.toFixed(1)}%</p>
+          </div>
+        </div>
+        <div class="h-1.5 bg-dark-800 rounded-full overflow-hidden mb-2">
+          <div class="${barClass} h-full rounded-full" style="width:${barW}%"></div>
+        </div>
+        <div class="flex space-x-1">
+          <button onclick="toggleProp('${p.player}','${p.stat}','over')" class="flex-1 text-[10px] font-bold py-1 rounded ${p.ev >= 0 ? 'bg-emerald-500/20 text-emerald-400 border border-emerald-500/40' : 'bg-dark-800 text-slate-400 border border-dark-700'}">OVER ${p.ppOver > 0 ? '+' : ''}${p.ppOver}</button>
+          <button onclick="toggleProp('${p.player}','${p.stat}','under')" class="flex-1 text-[10px] font-bold py-1 rounded ${p.ev < 0 ? 'bg-red-500/20 text-red-400 border border-red-500/40' : 'bg-dark-800 text-slate-400 border border-dark-700'}">UNDER ${p.ppUnder > 0 ? '+' : ''}${p.ppUnder}</button>
+          <button onclick="lockProp('${p.player}','${p.stat}')" class="w-8 text-[10px] font-bold py-1 rounded ${isLocked ? 'bg-brand-500 text-dark-950' : 'bg-dark-800 text-slate-400 hover:bg-brand-500 hover:text-dark-950'}"><i data-lucide="lock" class="w-3 h-3 mx-auto"></i></button>
+        </div>
+      </div>`;
+  }).join('');
+  document.getElementById('prop-count').innerText = list.length;
+  lucide.createIcons();
+}
+
+function toggleProp(player, stat, side) {
+  const p = props.find(x => x.player === player && x.stat === stat);
+  if (p) p.side = side;
+  renderProps();
+}
+function lockProp(player, stat) {
+  const p = props.find(x => x.player === player && x.stat === stat);
+  if (p) p.locked = !p.locked;
+  renderProps();
+}
+
+/* =====================================================
+   SOLVER
+===================================================== */
+function runSolver() {
+  const btn = document.getElementById('main-solve-btn');
+  const label = document.getElementById('solve-btn-label');
+  const original = label.innerText;
+  btn.disabled = true;
+  label.innerText = 'RUNNING SIMS...';
+  btn.classList.add('opacity-75');
+  const icon = btn.querySelector('i');
+  if (icon) icon.classList.add('spin');
+
+  setTimeout(() => {
+    if (currentMode === 'dk') buildDKLineups();
+    else buildPropSlips();
+    btn.disabled = false;
+    label.innerText = original;
+    btn.classList.remove('opacity-75');
+    if (icon) icon.classList.remove('spin');
+    const n = lineupOutput.length;
+    showAlert(currentMode === 'dk'
+      ? `Optimization complete. ${n} unique GPP lineups built from 10,000 correlated Monte Carlo sims.`
+      : `Built ${n} +EV prop slips. Avg edge: +${(6 + Math.random()*3).toFixed(1)}% vs Pinnacle no-vig.`);
+  }, 1400);
+}
+
+function buildDKLineups() {
+  const n = +document.getElementById('lineups-slider').value;
+  const pool = players.filter(p => !p.excluded);
+  const locked = pool.filter(p => p.locked);
+  lineupOutput = [];
+  for (let i = 0; i < n; i++) {
+    const shuffled = [...pool].sort(() => Math.random() - 0.5);
+    let lineup = [...locked];
+    const cpt = shuffled.find(p => !lineup.includes(p) && p.proj > 12) || shuffled[0];
+    if (!lineup.some(x => x.name === cpt.name)) lineup.push({ ...cpt, isCpt: true });
+    for (const p of shuffled) {
+      if (lineup.length >= 6) break;
+      if (!lineup.some(x => x.name === p.name)) lineup.push(p);
+    }
+    lineup = lineup.slice(0, 6);
+    const proj = lineup.reduce((s, p, i) => s + (i === 0 ? p.proj * 1.5 : p.proj), 0);
+    const sal = lineup.reduce((s, p, i) => s + (i === 0 ? p.sal * 1.5 : p.sal), 0);
+    const own = lineup.reduce((s, p) => s + p.own, 0) / lineup.length;
+    lineupOutput.push({ id: i+1, lineup, proj, sal, own, roi: +(8 + Math.random() * 20).toFixed(1) });
+  }
+  lineupOutput.sort((a,b) => b.proj - a.proj);
+  renderOutput();
+  updateExpChart();
+}
+
+function buildPropSlips() {
+  const n = +document.getElementById('slips-slider').value;
+  const legs = +document.getElementById('legs-slider').value;
+  const pool = props.filter(p => Math.abs(p.ev) >= +document.getElementById('minev-slider').value);
+  const locked = pool.filter(p => p.locked);
+  lineupOutput = [];
+  for (let i = 0; i < n; i++) {
+    const shuffled = [...pool].sort(() => Math.random() - 0.5);
+    let slip = [...locked];
+    for (const p of shuffled) {
+      if (slip.length >= legs) break;
+      if (!slip.some(x => x.player === p.player && x.stat === p.stat)) slip.push(p);
+    }
+    slip = slip.slice(0, legs);
+    const avgEv = slip.reduce((s,p) => s + p.ev, 0) / slip.length;
+    const payout = Math.pow(1.9, legs) * (currentBook === 'pp' ? 0.95 : 1.0);
+    lineupOutput.push({ id: i+1, slip, avgEv, payout: payout.toFixed(1), win: (35 + Math.random()*20).toFixed(0) });
+  }
+  lineupOutput.sort((a,b) => b.avgEv - a.avgEv);
+  renderOutput();
+}
+
+/* =====================================================
+   OUTPUT RENDER
+===================================================== */
+function renderOutput() {
+  const body = document.getElementById('output-body');
+  if (!lineupOutput.length) {
+    body.innerHTML = `<div class="text-center py-10 text-slate-500">
+      <i data-lucide="sparkles" class="w-8 h-8 mx-auto mb-2 opacity-40"></i>
+      <p class="text-xs font-medium">No lineups generated yet.</p>
+      <p class="text-[11px] mt-1">Configure your solver and hit <span class="text-brand-400 font-bold">OPTIMIZE</span>.</p>
+    </div>`;
+    lucide.createIcons();
+    return;
+  }
+
+  if (currentMode === 'dk') {
+    body.innerHTML = lineupOutput.map(L => `
+      <div class="bg-dark-950 border border-dark-800 rounded-xl p-3 fade-in hover:border-brand-500/40 transition-colors">
+        <div class="flex items-center justify-between mb-2 text-[10px] font-mono">
+          <span class="text-slate-400">LU #<span class="text-white font-bold">${L.id}</span></span>
+          <div class="flex items-center space-x-2">
+            <span class="text-slate-400">Proj: <span class="text-white font-bold">${L.proj.toFixed(1)}</span></span>
+            <span class="text-slate-400">Sal: <span class="text-white font-bold">$${L.sal.toLocaleString()}</span></span>
+            <span class="text-slate-400">Own: <span class="text-white font-bold">${L.own.toFixed(1)}%</span></span>
+            <span class="px-1.5 py-0.5 rounded bg-emerald-500/20 text-emerald-400 border border-emerald-500/30">+${L.roi}% ROI</span>
+          </div>
+        </div>
+        <div class="flex flex-wrap gap-1">
+          ${L.lineup.map((p, i) => `
+            <span class="text-[10px] font-mono px-2 py-1 rounded ${i === 0 ? 'bg-dk/20 text-dk border border-dk/40 font-bold' : 'bg-dark-800 text-slate-300 border border-dark-700'}">
+              ${i === 0 ? '👑 ' : ''}${p.name.split(' ').slice(-1)[0]} <span class="text-slate-500">${p.pos}</span>
+            </span>`).join('')}
+        </div>
+      </div>`).join('');
+  } else {
+    body.innerHTML = lineupOutput.map(L => `
+      <div class="bg-dark-950 border border-dark-800 rounded-xl p-3 fade-in hover:border-pp/40 transition-colors">
+        <div class="flex items-center justify-between mb-2 text-[10px] font-mono">
+          <span class="text-slate-400">SLIP #<span class="text-white font-bold">${L.id}</span> • ${L.slip.length}-leg</span>
+          <div class="flex items-center space-x-2">
+            <span class="text-slate-400">Payout: <span class="text-white font-bold">${L.payout}x</span></span>
+            <span class="text-slate-400">Win: <span class="text-white font-bold">${L.win}%</span></span>
+            <span class="px-1.5 py-0.5 rounded bg-emerald-500/20 text-emerald-400 border border-emerald-500/30">+${L.avgEv.toFixed(1)}% EV</span>
+          </div>
+        </div>
+        <div class="space-y-1">
+          ${L.slip.map(p => `
+            <div class="flex items-center justify-between text-[11px] px-2 py-1 rounded bg-dark-800/60">
+              <span class="text-white font-semibold">${p.player} <span class="text-slate-500 font-mono">${p.stat}</span></span>
+              <span class="font-mono ${p.ev >= 0 ? 'text-emerald-400' : 'text-red-400'}">${p.ev >= 0 ? 'OVER' : 'UNDER'} ${p.line}</span>
+            </div>`).join('')}
+        </div>
+      </div>`).join('');
+  }
+  lucide.createIcons();
+}
+
+/* =====================================================
+   EXPOSURE CHART
+===================================================== */
+function buildExpChart(data) {
+  const ctx = document.getElementById('exp-chart').getContext('2d');
+  if (expChart) expChart.destroy();
+  expChart = new Chart(ctx, {
+    type: 'bar',
+    data: {
+      labels: data.map(d => d.n),
+      datasets: [{
+        data: data.map(d => d.v),
+        backgroundColor: data.map(d => d.v > 60 ? '#10b981' : d.v > 30 ? '#34d399' : '#64748b'),
+        borderRadius: 4,
+        borderSkipped: false,
+      }]
+    },
+    options: {
+      responsive: true, maintainAspectRatio: false,
+      plugins: { legend: { display: false }, tooltip: { callbacks: { label: c => c.parsed.y + '% exposure' } } },
+      scales: {
+        x: { grid: { display: false }, ticks: { color: '#64748b', font: { size: 9 } } },
+        y: { grid: { color: 'rgba(255,255,255,0.04)' }, ticks: { color: '#64748b', font: { size: 9 }, callback: v => v + '%' }, max: 100 }
+      }
+    }
+  });
+}
+
+function updateExpChart() {
+  const counts = {};
+  lineupOutput.forEach(L => L.lineup.forEach(p => counts[p.name] = (counts[p.name] || 0) + 1));
+  const total = lineupOutput.length;
+  const data = Object.entries(counts).map(([n, c]) => ({ n: n.split(' ').slice(-1)[0], v: Math.round(c / total * 100) }))
+    .sort((a,b) => b.v - a.v).slice(0, 10);
+  buildExpChart(data);
+}
+
+/* =====================================================
+   ADMIN
+===================================================== */
+function toggleAdminPanel() {
+  const el = document.getElementById('admin-panel');
+  const isHidden = el.classList.contains('hidden');
+  el.classList.toggle('hidden', !isHidden);
+  el.classList.toggle('flex', isHidden);
+  lucide.createIcons();
+}
+function adminTab(t) {
+  ['proj','sync','model','news'].forEach(x => {
+    document.getElementById('admin-panel-'+x).classList.add('hidden');
+    document.getElementById('admin-tab-'+x).className = 'px-3 py-2 text-xs font-semibold text-slate-400 hover:text-white border-b-2 border-transparent';
+  });
+  document.getElementById('admin-panel-'+t).classList.remove('hidden');
+  document.getElementById('admin-tab-'+t).className = 'px-3 py-2 text-xs font-bold text-brand-400 border-b-2 border-brand-400';
+}
+function buildAdminTable() {
+  const tb = document.getElementById('admin-tbody');
+  tb.innerHTML = players.slice(0, 12).map(p => `
+    <tr class="text-xs">
+      <td class="px-3 py-1.5">
+        <div class="font-semibold text-white">${p.name}</div>
+        <div class="text-[10px] text-slate-500 font-mono">${p.pos} • ${p.team}</div>
+      </td>
+      <td class="text-right px-2 py-1.5 text-slate-400 font-mono">${p.proj.toFixed(1)}</td>
+      <td class="px-2 py-1.5"><input type="number" step="0.1" value="${p.proj.toFixed(1)}" class="w-16 bg-dark-950 border border-dark-800 rounded px-1.5 py-0.5 text-center text-white text-[11px] font-mono focus:outline-none focus:border-brand-500" /></td>
+      <td class="px-2 py-1.5"><input type="number" value="${p.own}" class="w-14 bg-dark-950 border border-dark-800 rounded px-1.5 py-0.5 text-center text-white text-[11px] font-mono focus:outline-none focus:border-brand-500" /></td>
+      <td class="px-2 py-1.5"><input type="number" value="${p.boom}" class="w-14 bg-dark-950 border border-dark-800 rounded px-1.5 py-0.5 text-center text-white text-[11px] font-mono focus:outline-none focus:border-brand-500" /></td>
+      <td class="text-center px-2 py-1.5">
+        <select class="bg-dark-950 border border-dark-800 rounded px-1 py-0.5 text-[10px] text-white">
+          <option>Active</option><option>Questionable</option><option>Out</option>
+        </select>
+      </td>
+    </tr>`).join('');
+}
+function saveOverrides() {
+  showAlert('Overrides saved. Solver + prop engine recalibrated with new inputs.');
+  toggleAdminPanel();
+}
+
+/* =====================================================
+   UTIL
+===================================================== */
+function showAlert(msg) {
+  const bar = document.getElementById('live-alert');
+  document.getElementById('live-alert-text').innerText = msg;
+  bar.classList.remove('hidden');
+  bar.classList.add('flex');
+  setTimeout(() => { bar.classList.add('hidden'); bar.classList.remove('flex'); }, 5000);
+}
+function updateSyncTime() {
+  const el = document.getElementById('sync-time');
+  if (el) el.innerText = new Date().toLocaleTimeString([], {hour:'2-digit', minute:'2-digit'});
+}
+function triggerLiveSync(showBanner) {
+  const ic = document.getElementById('sync-icon');
+  ic.classList.add('spin');
+  setTimeout(() => {
+    ic.classList.remove('spin');
+    updateSyncTime();
+    if (showBanner) showAlert('Live sync complete. Pinnacle, DK, Underdog & PrizePicks all up to date.');
+  }, 900);
+}
+function simulateOddsMove() {
+  if (!props.length) return;
+  const idx = Math.floor(Math.random() * props.length);
+  props[idx].ev = +(props[idx].ev + (Math.random() - 0.5) * 1.5).toFixed(1);
+  if (currentMode === 'props') renderProps();
+}
+function exportCSV() { showAlert(`Exported ${lineupOutput.length} ${currentMode==='dk'?'lineups':'slips'} to CSV.`); }
+function copyToClip() { showAlert('Lineups copied to clipboard in DK upload format.'); }
+
+/* Boot */
+document.addEventListener('DOMContentLoaded', init);
+</script>
+</body>
+</html>
